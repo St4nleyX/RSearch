@@ -3,7 +3,7 @@ name = "rsearch"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/St4nleyX/rsearch"
+repository = "https://github.com/St4nleyX/RSearch"
 description = "Portable single-binary metasearch and page-reader CLI powered by RustXNG"
 
 [dependencies]

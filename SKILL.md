@@ -1,9 +1,9 @@
 ---
 name: rsearch
-description: Portable local metasearch and page-reader CLI (rsearch). Use when searching the web, documentation, GitHub, Stack Overflow, Hacker News, Wikipedia, academic papers, or fetching readable Markdown/text from public URLs via bash.
+description: Portable local metasearch and page-reader CLI (RSearch / `rsearch`). Use when searching the web, documentation, GitHub, Stack Overflow, Hacker News, Wikipedia, academic papers, or fetching readable Markdown/text from public URLs via bash.
 ---
 
-# rsearch CLI
+# RSearch CLI
 
 Use the `rsearch` binary via `bash` for metasearch and SSRF-safe page reading.
 

@@ -1,6 +1,6 @@
-# rsearch
+# RSearch
 
-A portable, single-binary metasearch and page-reader CLI built for AI agents and shell workflows, powered directly by [RustXNG](https://github.com/RustXNG/RustXNG) (`v0.40.1`).
+A portable, single-binary metasearch and page-reader CLI (`rsearch`) built for AI agents and shell workflows, powered directly by [RustXNG](https://github.com/RustXNG/RustXNG) (`v0.40.1`).
 
 ## Features
 

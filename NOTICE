@@ -1,7 +1,7 @@
-rsearch — NOTICE
+RSearch — NOTICE
 ================
 
-rsearch is a portable, single-binary metasearch and page-reader CLI wrapper
+RSearch is a portable, single-binary metasearch and page-reader CLI wrapper
 powered by RustXNG.
 
 Upstream work
@@ -17,18 +17,18 @@ Upstream work
 
 Licensing & CLI compatibility
 -----------------------------
-Because rsearch links directly against the RustXNG crate, rsearch is
+Because RSearch links directly against the RustXNG crate, RSearch is
 distributed under the same license: AGPL-3.0-or-later (see LICENSE).
 
 Calling the compiled `rsearch` binary as a separate subprocess from an MIT,
 Apache-2.0, or proprietary tool or AI agent keeps the caller under its own
-license; AGPL-3.0-or-later applies to `rsearch` itself and modified or linked
+license; AGPL-3.0-or-later applies to RSearch itself and modified or linked
 derivatives (including AGPL Section 13 if offered as a modified network service).
 
 Brand assets
 ------------
 The name "RustXNG" and its logos/artwork belong to the upstream RustXNG project
-and are not covered by trademark grants under AGPL-3.0-or-later. `rsearch` is
+and are not covered by trademark grants under AGPL-3.0-or-later. RSearch is
 an independent CLI wrapper project.
 
 Third-party crates
