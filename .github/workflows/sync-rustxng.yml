@@ -1,0 +1,186 @@
+name: Sync Upstream RustXNG
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      target_tag:
+        description: Optional upstream RustXNG release tag (defaults to latest release)
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  sync:
+    name: Check and align with RustXNG
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check upstream RustXNG release
+        id: upstream
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.target_tag }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import urllib.request
+
+          with open("Cargo.toml", "r", encoding="utf-8") as f:
+              cargo_toml = f.read()
+
+          m = re.search(r'rustxng\s*=\s*\{[^}]*tag\s*=\s*"([^"]+)"', cargo_toml)
+          if not m:
+              raise SystemExit("Could not find pinned rustxng tag in Cargo.toml")
+          current_tag = m.group(1)
+
+          input_tag = os.environ.get("INPUT_TAG", "").strip()
+          if input_tag:
+              latest_tag = input_tag
+              release_url = f"https://github.com/RustXNG/RustXNG/releases/tag/{latest_tag}"
+          else:
+              req = urllib.request.Request(
+                  "https://api.github.com/repos/RustXNG/RustXNG/releases/latest",
+                  headers={"Accept": "application/vnd.github+json", "User-Agent": "rsearch-sync"},
+              )
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  data = json.loads(resp.read().decode("utf-8"))
+              latest_tag = data["tag_name"]
+              release_url = data["html_url"]
+
+          needs_update = "true" if current_tag != latest_tag else "false"
+          out_path = os.environ["GITHUB_OUTPUT"]
+          with open(out_path, "a", encoding="utf-8") as out:
+              out.write(f"current_tag={current_tag}\n")
+              out.write(f"latest_tag={latest_tag}\n")
+              out.write(f"release_url={release_url}\n")
+              out.write(f"needs_update={needs_update}\n")
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as s:
+                  s.write(f"### Upstream RustXNG Alignment Check\n\n")
+                  s.write(f"- Pinned tag: `{current_tag}`\n")
+                  s.write(f"- Upstream tag: `{latest_tag}` ({release_url})\n")
+                  if needs_update == "false":
+                      s.write(f"- Status: **Already aligned with RustXNG `{current_tag}`**\n")
+          PY
+
+      - name: Update pinned RustXNG tag and verify build
+        id: verify
+        if: steps.upstream.outputs.needs_update == 'true'
+        env:
+          CURRENT_TAG: ${{ steps.upstream.outputs.current_tag }}
+          LATEST_TAG: ${{ steps.upstream.outputs.latest_tag }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+
+          current_tag = os.environ["CURRENT_TAG"]
+          latest_tag = os.environ["LATEST_TAG"]
+
+          with open("Cargo.toml", "r", encoding="utf-8") as f:
+              cargo_toml = f.read()
+          cargo_toml_new = re.sub(
+              r'(rustxng\s*=\s*\{[^}]*tag\s*=\s*")([^"]+)(")',
+              rf'\g<1>{latest_tag}\g<3>',
+              cargo_toml,
+              count=1,
+          )
+          with open("Cargo.toml", "w", encoding="utf-8") as f:
+              f.write(cargo_toml_new)
+
+          for doc_path in ("README.md", "NOTICE"):
+              with open(doc_path, "r", encoding="utf-8") as f:
+                  text = f.read()
+              text_new = text.replace(current_tag, latest_tag)
+              with open(doc_path, "w", encoding="utf-8") as f:
+                  f.write(text_new)
+          PY
+
+          set +e
+          {
+            cargo update -p rustxng &&
+            cargo test --locked &&
+            cargo clippy --all-targets -- -D warnings &&
+            cargo check --release --locked
+          } > sync-check.log 2>&1
+          rc=$?
+          set -e
+
+          if [ "$rc" -eq 0 ]; then
+            echo "checks_ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "checks_ok=false" >> "$GITHUB_OUTPUT"
+          fi
+          cat sync-check.log
+
+      - name: Push sync branch and open or update PR
+        if: steps.upstream.outputs.needs_update == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CURRENT_TAG: ${{ steps.upstream.outputs.current_tag }}
+          LATEST_TAG: ${{ steps.upstream.outputs.latest_tag }}
+          RELEASE_URL: ${{ steps.upstream.outputs.release_url }}
+          CHECKS_OK: ${{ steps.verify.outputs.checks_ok }}
+        run: |
+          BRANCH="chore/sync-rustxng-${LATEST_TAG}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "$BRANCH"
+          git add Cargo.toml Cargo.lock README.md NOTICE
+          git commit -m "chore: sync RustXNG to ${LATEST_TAG}"
+          git push --force-with-lease origin "$BRANCH"
+
+          if [ "$CHECKS_OK" = "true" ]; then
+            TITLE="chore: sync RustXNG to ${LATEST_TAG}"
+            printf '%s\n' \
+              "Automated alignment with upstream RustXNG [${LATEST_TAG}](${RELEASE_URL}) (previously \`${CURRENT_TAG}\`)." \
+              "" \
+              "### Verification" \
+              "- \`cargo update -p rustxng\`: passed" \
+              "- \`cargo test --locked\`: passed" \
+              "- \`cargo clippy --all-targets -- -D warnings\`: passed" \
+              "- \`cargo check --release --locked\`: passed" > pr-body.md
+            DRAFT_FLAG=""
+          else
+            TITLE="chore: sync RustXNG to ${LATEST_TAG} (needs manual fix)"
+            {
+              echo "Automated alignment detected upstream RustXNG [${LATEST_TAG}](${RELEASE_URL}) (previously \`${CURRENT_TAG}\`), but verification failed."
+              echo ""
+              echo "### Failure Log (tail)"
+              echo '```text'
+              tail -n 80 sync-check.log
+              echo '```'
+            } > pr-body.md
+            DRAFT_FLAG="--draft"
+          fi
+
+          EXISTING_PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --title "$TITLE" --body-file pr-body.md
+          else
+            gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file pr-body.md $DRAFT_FLAG
+          fi

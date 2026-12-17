@@ -1,0 +1,43 @@
+rsearch — NOTICE
+================
+
+rsearch is a portable, single-binary metasearch and page-reader CLI wrapper
+powered by RustXNG.
+
+Upstream work
+-------------
+  RustXNG          https://github.com/RustXNG/RustXNG (pinned tag: v0.40.1)
+  License          GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)
+
+  SearXNG          https://github.com/searxng/searxng
+  License          GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)
+  Copyright        the SearXNG authors, see
+                   https://github.com/searxng/searxng/blob/master/AUTHORS.rst
+  SearXNG itself is a fork of searx by Adam Tauber (@asciimoo).
+
+Licensing & CLI compatibility
+-----------------------------
+Because rsearch links directly against the RustXNG crate, rsearch is
+distributed under the same license: AGPL-3.0-or-later (see LICENSE).
+
+Calling the compiled `rsearch` binary as a separate subprocess from an MIT,
+Apache-2.0, or proprietary tool or AI agent keeps the caller under its own
+license; AGPL-3.0-or-later applies to `rsearch` itself and modified or linked
+derivatives (including AGPL Section 13 if offered as a modified network service).
+
+Brand assets
+------------
+The name "RustXNG" and its logos/artwork belong to the upstream RustXNG project
+and are not covered by trademark grants under AGPL-3.0-or-later. `rsearch` is
+an independent CLI wrapper project.
+
+Third-party crates
+------------------
+Transitive Rust crate dependencies retain their own licenses (primarily
+permissive licenses such as MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, plus
+CDLA-Permissive-2.0 for `webpki-roots`). See `Cargo.lock` for exact versions.
+
+Four transitive crates from the HTML/CSS stack used unmodified through
+`scraper` are licensed under MPL-2.0 (compatible with AGPL-3.0-or-later):
+
+  cssparser 0.38.0, cssparser-macros 0.7.1, dtoa-short 0.3.5, selectors 0.41.0

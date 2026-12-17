@@ -1,0 +1,24 @@
+[package]
+name = "rsearch"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/St4nleyX/rsearch"
+description = "Portable single-binary metasearch and page-reader CLI powered by RustXNG"
+
+[dependencies]
+rustxng = { git = "https://github.com/RustXNG/RustXNG.git", tag = "v0.40.1", default-features = false }
+clap = { version = "4", features = ["derive", "env"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+scraper = "0.29"
+url = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+opt-level = "s"
