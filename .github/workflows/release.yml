@@ -2,16 +2,126 @@ name: Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Optional release tag (defaults to v<crate>-rustxng-<upstream>)
+        required: false
+        default: ''
+  workflow_call:
+    inputs:
+      tag:
+        description: Optional release tag
+        required: false
+        type: string
+        default: ''
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
 
 jobs:
+  audit:
+    name: Audit & Pre-Release Gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      security-events: read
+    outputs:
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+      rustxng_tag: ${{ steps.meta.outputs.rustxng_tag }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run git repository audit
+        run: ./scripts/git-audit.sh
+
+      - name: Install gitleaks
+        run: |
+          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
+
+      - name: Scan git history for secrets (gitleaks)
+        run: gitleaks git --redact --verbose .
+
+      - name: Run RustSec dependency audit
+        uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run unit tests
+        run: cargo test --locked
+
+      - name: Run clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Resolve release metadata
+        id: meta
+        env:
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import tomllib
+
+          with open("Cargo.toml", "rb") as f:
+              data = tomllib.load(f)
+
+          crate_ver = data["package"]["version"]
+          rustxng_dep = data["dependencies"]["rustxng"]
+          rustxng_tag = rustxng_dep["tag"] if isinstance(rustxng_dep, dict) else ""
+
+          github_ref = os.environ.get("GITHUB_REF", "")
+          ref_name = os.environ.get("GITHUB_REF_NAME", "")
+          input_tag = os.environ.get("INPUT_TAG", "").strip()
+
+          if github_ref.startswith("refs/tags/v"):
+              release_tag = ref_name
+          elif input_tag:
+              release_tag = input_tag
+          else:
+              clean_rustxng = re.sub(r"^v", "", rustxng_tag)
+              release_tag = f"v{crate_ver}-rustxng-{clean_rustxng}"
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"release_tag={release_tag}\n")
+              out.write(f"rustxng_tag={rustxng_tag}\n")
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as s:
+                  s.write("### Release Audit Gate Passed\n\n")
+                  s.write(f"- Release tag: `{release_tag}`\n")
+                  s.write(f"- RustXNG tag: `{rustxng_tag}`\n")
+          PY
+
   build:
     name: Build (${{ matrix.target }})
+    needs: audit
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -47,7 +157,12 @@ jobs:
           cp "target/${TARGET}/release/rsearch" dist/pkg/rsearch
           cp LICENSE NOTICE README.md SKILL.md dist/pkg/
           tar -C dist/pkg -czf "dist/rsearch-${TARGET}.tar.gz" rsearch LICENSE NOTICE README.md SKILL.md
-          (cd dist && shasum -a 256 "rsearch-${TARGET}.tar.gz" > "rsearch-${TARGET}.tar.gz.sha256")
+          cd dist
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum "rsearch-${TARGET}.tar.gz" > "rsearch-${TARGET}.tar.gz.sha256"
+          else
+            shasum -a 256 "rsearch-${TARGET}.tar.gz" > "rsearch-${TARGET}.tar.gz.sha256"
+          fi
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -59,11 +174,15 @@ jobs:
 
   publish:
     name: Publish GitHub Release
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [audit, build]
     runs-on: ubuntu-latest
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
@@ -73,10 +192,23 @@ jobs:
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.audit.outputs.release_tag }}
+          RUSTXNG_TAG: ${{ needs.audit.outputs.rustxng_tag }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" release-assets/* --clobber
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            if [[ "$GITHUB_REF" != refs/tags/* ]]; then
+              gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}" \
+                -f "sha=${GITHUB_SHA}" -F force=true >/dev/null 2>&1 || true
+            fi
+            gh release upload "$RELEASE_TAG" release-assets/* --clobber
+            gh release edit "$RELEASE_TAG" --latest
           else
-            gh release create "$TAG_NAME" release-assets/* --title "RSearch ${TAG_NAME}" --generate-notes
+            gh release create "$RELEASE_TAG" release-assets/* \
+              --target "${GITHUB_SHA}" \
+              --title "RSearch ${RELEASE_TAG}" \
+              --notes "Automated release of RSearch built against RustXNG ${RUSTXNG_TAG}." \
+              --latest
           fi

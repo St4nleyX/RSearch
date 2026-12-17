@@ -121,6 +121,7 @@ jobs:
 
           set +e
           {
+            ./scripts/git-audit.sh &&
             cargo update -p rustxng &&
             cargo test --locked &&
             cargo clippy --all-targets -- -D warnings &&

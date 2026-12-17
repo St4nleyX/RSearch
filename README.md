@@ -14,6 +14,8 @@ A portable, single-binary metasearch and page-reader CLI (`rsearch`) built for A
 
 ## Build & Install
 
+Download prebuilt single-binary archives from [GitHub Releases](https://github.com/St4nleyX/RSearch/releases/latest) (`aarch64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`), or build from source:
+
 ```bash
 cargo build --release
 cp target/release/rsearch ~/.local/bin/rsearch
@@ -91,9 +93,9 @@ rsearch probe --timeout 3 --format json
 
 ## Upstream Alignment & Automation
 
-- **CI (`.github/workflows/ci.yml`):** Runs `cargo test --locked`, `cargo clippy --all-targets -- -D warnings`, and `cargo check --release --locked` on Ubuntu and macOS for pushes to `main` and pull requests.
-- **Upstream Sync (`.github/workflows/sync-rustxng.yml`):** Runs daily (and on manual `workflow_dispatch`) to check `RustXNG/RustXNG` for a newer release tag. When a new tag is published, it updates `Cargo.toml`/`Cargo.lock`/`README.md`/`NOTICE`, verifies tests and clippy, and opens a PR (or a draft PR with failure logs if upstream API changes need manual adjustments).
-- **Releases (`.github/workflows/release.yml`):** Pushing a `v*` tag builds and publishes `.tar.gz` + `.sha256` single-binary archives for macOS (`aarch64-apple-darwin`) and Linux (`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`).
+- **CI (`.github/workflows/ci.yml`):** Runs git integrity/hygiene checks (`scripts/git-audit.sh`), `gitleaks` secret history scanning, `rustsec/audit-check` dependency advisory scanning, `cargo test --locked`, `cargo clippy --all-targets -- -D warnings`, and `cargo check --release --locked` on Ubuntu and macOS.
+- **Upstream Sync (`.github/workflows/sync-rustxng.yml`):** Runs daily (and on manual `workflow_dispatch`) to check `RustXNG/RustXNG` for a newer release tag. When a new tag is published, it updates `Cargo.toml`/`Cargo.lock`/`README.md`/`NOTICE`, verifies `scripts/git-audit.sh`, tests, and clippy, and opens a PR (or a draft PR with failure logs if upstream API changes need manual adjustments).
+- **Releases (`.github/workflows/release.yml`):** Autoruns on every push to `main` (and `v*` tags or manual dispatch), gated by an `audit` job (`scripts/git-audit.sh`, `gitleaks`, `rustsec/audit-check`, `cargo test --locked`, `clippy`). When the audit gate passes, it builds and publishes `.tar.gz` + `.sha256` single-binary archives for macOS (`aarch64-apple-darwin`) and Linux (`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`).
 
 ## Provider Terms Notice
 
