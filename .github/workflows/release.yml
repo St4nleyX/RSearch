@@ -213,3 +213,16 @@ jobs:
               --notes "Automated release of RSearch built against RustXNG ${RUSTXNG_TAG}." \
               --latest
           fi
+
+      - name: Notify Homebrew tap (if HOMEBREW_TAP_TOKEN is configured)
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          RELEASE_TAG: ${{ needs.audit.outputs.release_tag }}
+        run: |
+          if [ -n "$TAP_TOKEN" ]; then
+            GH_TOKEN="$TAP_TOKEN" gh workflow run update-rsearch.yml \
+              --repo St4nleyX/homebrew-tap \
+              -f "tag=${RELEASE_TAG}"
+          else
+            echo "HOMEBREW_TAP_TOKEN not set; homebrew-tap syncs automatically on schedule."
+          fi

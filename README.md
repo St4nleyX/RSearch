@@ -14,7 +14,13 @@ A portable, single-binary metasearch and page-reader CLI (`rsearch`) built for A
 
 ## Build & Install
 
-Download prebuilt single-binary archives from [GitHub Releases](https://github.com/St4nleyX/RSearch/releases/latest) (`aarch64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`), or build from source:
+### Homebrew (macOS / Linux)
+
+```bash
+brew install St4nleyX/tap/rsearch
+```
+
+Or download prebuilt single-binary archives from [GitHub Releases](https://github.com/St4nleyX/RSearch/releases/latest) (`aarch64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`), or build from source:
 
 ```bash
 cargo build --release
@@ -26,13 +32,13 @@ cp target/release/rsearch ~/.local/bin/rsearch
 This repository includes a portable [SKILL.md](SKILL.md) following the Agent Skills specification so coding agents (such as `pi` or other Agent Skills-compatible tools) know when to pick `--categories it` / `--categories science` vs `--profile full`, how to use `--max-chars` / `--offset`, and how to handle untrusted web output.
 
 ```bash
-# For pi:
+# For pi (if installed via Homebrew):
+mkdir -p ~/.pi/agent/skills/rsearch
+cp "$(brew --prefix rsearch)/share/rsearch/SKILL.md" ~/.pi/agent/skills/rsearch/SKILL.md
+
+# Or from a local checkout (or generic ~/.agents/skills/rsearch):
 mkdir -p ~/.pi/agent/skills/rsearch
 cp SKILL.md ~/.pi/agent/skills/rsearch/SKILL.md
-
-# Or generic Agent Skills location:
-mkdir -p ~/.agents/skills/rsearch
-cp SKILL.md ~/.agents/skills/rsearch/SKILL.md
 ```
 
 ## Usage
