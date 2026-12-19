@@ -2245,8 +2245,8 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rustxng"
-version = "0.40.1"
-source = "git+https://github.com/RustXNG/RustXNG.git?tag=v0.40.1#aa14c89446b73b9cd08e33a68e0b127d5f48f35f"
+version = "0.70.1"
+source = "git+https://github.com/RustXNG/RustXNG.git?tag=v0.70.1#c8763d812401a621850ae75b19b881c225259920"
 dependencies = [
  "askama",
  "axum",
@@ -2255,6 +2255,7 @@ dependencies = [
  "encoding_rs",
  "futures",
  "getrandom 0.4.4",
+ "hyper-util",
  "percent-encoding",
  "quick-xml",
  "regex",
