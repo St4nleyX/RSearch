@@ -6,7 +6,7 @@ powered by RustXNG.
 
 Upstream work
 -------------
-  RustXNG          https://github.com/RustXNG/RustXNG (pinned tag: v0.40.1)
+  RustXNG          https://github.com/RustXNG/RustXNG (pinned tag: v1.2.0)
   License          GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)
 
   SearXNG          https://github.com/searxng/searxng
